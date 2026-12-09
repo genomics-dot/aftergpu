@@ -47,6 +47,7 @@ Copy a full UUID from `status` when setting `GPU_UUID`. An inherited `CUDA_VISIB
 | --- | --- |
 | Inspect an occupied host | 3 resident processes at 0% utilization; device rejected |
 | Start a second job while the first held a reservation without opening CUDA | Second command timed out with exit 124 |
+| Release four waiting launchers together on one GB10 | All four CUDA checks completed. Zero of six measured worker pairs overlapped. |
 | Launch after the first job exited | 1,048,576 bytes verified through the CUDA driver |
 | Run the policy and reservation tests on Linux ARM64 | 10 of 10 passed |
 
