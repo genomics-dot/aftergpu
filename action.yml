@@ -1,0 +1,31 @@
+name: AfterGPU job launcher
+description: Wait for a quiet NVIDIA GPU and run a Bash script on a shared Linux runner.
+inputs:
+  script:
+    description: Path to a Bash script in the checked-out workflow repository.
+    required: true
+  wait-seconds:
+    description: Maximum time to wait for a GPU before the step fails.
+    default: '600'
+  quiet-seconds:
+    description: Required interval of consecutive quiet samples before launch.
+    default: '10'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        JOB_SCRIPT: ${{ inputs.script }}
+        WAIT_SECONDS: ${{ inputs.wait-seconds }}
+        QUIET_SECONDS: ${{ inputs.quiet-seconds }}
+      run: |
+        if [[ ! -f "$JOB_SCRIPT" || ! -r "$JOB_SCRIPT" ]]; then
+          echo 'AfterGPU needs a readable Bash script in the workflow workspace.' >&2
+          exit 2
+        fi
+        exec python3 "$GITHUB_ACTION_PATH/aftergpu.py" run \
+          --quiet "$QUIET_SECONDS" --timeout "$WAIT_SECONDS" -- \
+          bash -e -o pipefail -- "$JOB_SCRIPT"
+branding:
+  icon: clock
+  color: blue

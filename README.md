@@ -41,6 +41,24 @@ The reservation coordinates AfterGPU users in the same Linux network namespace. 
 
 Copy a full UUID from `status` when setting `GPU_UUID`. An inherited `CUDA_VISIBLE_DEVICES` may list full UUIDs. Other mask formats cause the launcher to exit so it cannot widen an ambiguous allocation. A wait timeout returns 124. A telemetry or launch error returns 2.
 
+## Use a shared GPU in GitHub Actions
+
+A self-hosted runner can accept a workflow while someone is already using its GPU. Put the GPU work in a Bash script in your checkout and run that script with AfterGPU. Use the runner labels configured on your machine. This example assumes a custom `gpu` label.
+
+```yaml
+jobs:
+  evaluate:
+    runs-on: [self-hosted, linux, gpu]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: genomics-dot/aftergpu@v0.2.0
+        with:
+          script: scripts/evaluate.sh
+          wait-seconds: '600'
+```
+
+The runner needs Python 3.8+, Bash and `nvidia-smi`. The action waits up to ten minutes for admission, then runs the script with its selected GPU in `CUDA_VISIBLE_DEVICES`. Keep setup and CUDA work in that foreground script so the reservation covers both. The script’s exit status becomes the step’s exit status.
+
 ## Hardware results
 
 | NVIDIA GB10 experiment | Observed result |

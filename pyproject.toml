@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aftergpu"
-version = "0.1.0"
+version = "0.2.0"
 description = "Wait for a quiet NVIDIA GPU and launch a foreground job on Linux"
 requires-python = ">=3.8"
 readme = "README.md"

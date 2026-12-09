@@ -1,0 +1,54 @@
+name: Check the GPU launcher action
+on:
+  push:
+    paths:
+      - action.yml
+      - aftergpu.py
+      - tests/**
+      - .github/workflows/action-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  action-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m unittest discover -s tests -v
+      - name: Prepare synthetic NVIDIA telemetry
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/aftergpu-fixture"
+          printf '#!/bin/sh\ncat "$RUNNER_TEMP/aftergpu-sample.xml"\n' > "$RUNNER_TEMP/aftergpu-fixture/nvidia-smi"
+          chmod +x "$RUNNER_TEMP/aftergpu-fixture/nvidia-smi"
+          echo "$RUNNER_TEMP/aftergpu-fixture" >> "$GITHUB_PATH"
+          PYTHONPATH=tests python3 -c 'from test_aftergpu import telemetry; print(telemetry())' > "$RUNNER_TEMP/aftergpu-sample.xml"
+          printf '%s\n' '[[ "$CUDA_VISIBLE_DEVICES" == GPU-00000000-0000-0000-0000-000000000001 ]]' 'touch "$RUNNER_TEMP/admitted"' > "test job.sh"
+      - name: Admit the test script on the available device
+        uses: ./
+        with:
+          script: test job.sh
+          quiet-seconds: '0'
+          wait-seconds: '15'
+      - name: Set a resident process at zero utilization
+        run: |
+          test -f "$RUNNER_TEMP/admitted"
+          PYTHONPATH=tests python3 -c 'from test_aftergpu import telemetry; print(telemetry(processes="<processes><process_info/></processes>"))' > "$RUNNER_TEMP/aftergpu-sample.xml"
+          printf '%s\n' 'touch "$RUNNER_TEMP/occupied-job-started"' > "test job.sh"
+      - name: Wait for the occupied device
+        id: occupied
+        continue-on-error: true
+        uses: ./
+        with:
+          script: test job.sh
+          quiet-seconds: '0'
+          wait-seconds: '2'
+      - name: Verify the timeout and untouched marker
+        env:
+          OUTCOME: ${{ steps.occupied.outcome }}
+        run: |
+          test "$OUTCOME" = failure
+          test ! -e "$RUNNER_TEMP/occupied-job-started"
