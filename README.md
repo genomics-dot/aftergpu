@@ -1,0 +1,53 @@
+# AfterGPU
+
+Start a command when a shared NVIDIA GPU has been quiet for ten seconds.
+
+```sh
+python3 aftergpu.py run -- python3 train.py
+```
+
+On one GB10 we tested, utilization was **0%** while a compute process held **44,378 MiB**. The device-wide framebuffer fields read **N/A**. AfterGPU checks for resident processes as well as utilization, and coordinates with other copies of itself during the gap before a job opens CUDA.
+
+## Try it
+
+On a Linux NVIDIA host with Python 3.8+ and `nvidia-smi`, run these commands from this checkout. The smoke test copies 1 MiB to the selected GPU and verifies every byte on return. It needs only the installed CUDA driver.
+
+```sh
+python3 aftergpu.py status
+python3 aftergpu.py run --timeout 60 -- python3 examples/cuda_smoke.py
+```
+
+To install the `aftergpu` command in your active virtual environment, run `python3 -m pip install .`. You can also copy the single file `aftergpu.py` to another machine.
+
+## How a job gets a turn
+
+1. Read device UUIDs, utilization and resident processes from one `nvidia-smi -q -x` snapshot. A compute or graphics process counts as occupied, even at 0%. Missing process or utilization telemetry and MIG-enabled devices are ineligible.
+2. Sample every two seconds. Each selected device needs ten seconds of consecutive quiet samples. An occupied sample resets its timer.
+3. Claim a per-GPU Linux abstract socket and check telemetry again. Start the command with the full device UUID in `CUDA_VISIBLE_DEVICES`. A foreground job sees its selected card as CUDA device 0.
+4. The foreground command inherits the reservation descriptor. Linux releases it when the last copy closes. The command receives terminal signals directly and returns its own exit status.
+
+The reservation coordinates AfterGPU users in the same Linux network namespace. Run it on the host where the driver can see everyone's processes. An unrelated launcher can start work between samples. A job that closes inherited descriptors, daemonizes, or launches into another namespace can release its reservation early. For a managed cluster, use the site's scheduler. GPU availability also says nothing about the RAM your job will need.
+
+## Useful invocations
+
+| Task | Command |
+| --- | --- |
+| Inspect the reasons a device is occupied | `python3 aftergpu.py status --json` |
+| Wait up to five minutes for thirty quiet seconds | `python3 aftergpu.py run --quiet 30 --timeout 300 -- python3 eval.py` |
+| Select a particular card | `python3 aftergpu.py run --gpu "$GPU_UUID" -- python3 eval.py` |
+| Exercise reservation and CUDA handoff on an available card | `python3 benchmarks/check.py` |
+
+Copy a full UUID from `status` when setting `GPU_UUID`. An inherited `CUDA_VISIBLE_DEVICES` may list full UUIDs. Other mask formats cause the launcher to exit so it cannot widen an ambiguous allocation. A wait timeout returns 124. A telemetry or launch error returns 2.
+
+## Hardware results
+
+| NVIDIA GB10 experiment | Observed result |
+| --- | --- |
+| Inspect an occupied host | 3 resident processes at 0% utilization; device rejected |
+| Start a second job while the first held a reservation without opening CUDA | Second command timed out with exit 124 |
+| Launch after the first job exited | 1,048,576 bytes verified through the CUDA driver |
+| Run the policy and reservation tests on Linux ARM64 | 10 of 10 passed |
+
+See the [hardware evaluation](benchmarks/GB10.md) for settings and reproduction commands. NVIDIA describes why the framebuffer fields are unavailable on Spark in its [unified memory FAQ](https://nvidia.custhelp.com/app/answers/detail/a_id/5775).
+
+MIT licensed.
