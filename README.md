@@ -10,6 +10,8 @@ On one GB10 we tested, utilization was **0%** while a compute process held **44,
 
 ## Try it
 
+**Which 0% GPU can take the next job?** Follow the [two-device walkthrough](examples/which-gpu.ipynb) on GitHub, or [change the readings in Colab](https://colab.research.google.com/github/genomics-dot/aftergpu/blob/main/examples/which-gpu.ipynb) using a CPU runtime.
+
 On a Linux NVIDIA host with Python 3.8+ and `nvidia-smi`, run these commands from this checkout. The smoke test copies 1 MiB to the selected GPU and verifies every byte on return. It needs only the installed CUDA driver.
 
 ```sh
