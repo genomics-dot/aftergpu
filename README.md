@@ -3,7 +3,7 @@
 Start a command when a shared NVIDIA GPU has been quiet for ten seconds.
 
 ```sh
-python3 aftergpu.py run -- python3 train.py
+aftergpu run -- python3 train.py
 ```
 
 On one GB10 we tested, utilization was **0%** while a compute process held **44,378 MiB**. The device-wide framebuffer fields read **N/A**. AfterGPU checks for resident processes as well as utilization, and coordinates with other copies of itself during the gap before a job opens CUDA.
@@ -14,14 +14,20 @@ On one GB10 we tested, utilization was **0%** while a compute process held **44,
 
 **Which 0% GPU can take the next job?** Follow the [two-device walkthrough](examples/which-gpu.ipynb) on GitHub, or [change the readings in Colab](https://colab.research.google.com/github/genomics-dot/aftergpu/blob/main/examples/which-gpu.ipynb) using a CPU runtime.
 
-On a Linux NVIDIA host with Python 3.8+ and `nvidia-smi`, run these commands from this checkout. The smoke test copies 1 MiB to the selected GPU and verifies every byte on return. It needs only the installed CUDA driver.
+On a Linux NVIDIA host with Python 3.8+ and `nvidia-smi`, install the released wheel in your virtual environment and inspect the GPUs. The wheel has no Python package dependencies.
 
 ```sh
-python3 aftergpu.py status
+python3 -m pip install --no-index https://github.com/genomics-dot/aftergpu/releases/download/v0.2.0/aftergpu-0.2.0-py3-none-any.whl
+aftergpu status
+```
+
+To test the full handoff from a source checkout, run the smoke test below. It copies 1 MiB to the selected GPU and verifies every byte on return using the installed CUDA driver.
+
+```sh
 python3 aftergpu.py run --timeout 60 -- python3 examples/cuda_smoke.py
 ```
 
-To install the `aftergpu` command in your active virtual environment, run `python3 -m pip install .`. You can also copy the single file `aftergpu.py` to another machine.
+You can also copy the single file `aftergpu.py` to another machine and invoke it with `python3 aftergpu.py`.
 
 ## How a job gets a turn
 
