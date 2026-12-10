@@ -29,6 +29,18 @@ python3 aftergpu.py run --timeout 60 -- python3 examples/cuda_smoke.py
 
 You can also copy the single file `aftergpu.py` to another machine and invoke it with `python3 aftergpu.py`.
 
+### Leave a batch running after logout
+
+Put each experiment in a Bash script that runs its workload in the foreground. From this checkout with the `aftergpu` command installed, pass the scripts in the order you want. Each job waits for a fresh GPU reservation. The first failure stops the batch and records the job and its exit code.
+
+```sh
+log=$(mktemp ./aftergpu-batch.XXXXXX)
+nohup sh examples/run-batch.sh jobs/train.sh jobs/evaluate.sh >"$log" 2>&1 </dev/null &
+echo "Batch PID $!; log $log"
+```
+
+After reconnecting, use `tail -f` on the printed log path. This runs a fixed list on a host where user processes can continue after logout. A reboot ends the batch. If you try it on your machine, [tell us what you tried and where you got stuck](https://github.com/genomics-dot/aftergpu/issues/new).
+
 ## How a job gets a turn
 
 1. Read device UUIDs, utilization and resident processes from one `nvidia-smi -q -x` snapshot. A compute or graphics process counts as occupied, even at 0%. Missing process or utilization telemetry and MIG-enabled devices are ineligible.
