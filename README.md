@@ -8,6 +8,8 @@ python3 aftergpu.py run -- python3 train.py
 
 On one GB10 we tested, utilization was **0%** while a compute process held **44,378 MiB**. The device-wide framebuffer fields read **N/A**. AfterGPU checks for resident processes as well as utilization, and coordinates with other copies of itself during the gap before a job opens CUDA.
 
+![Two sampled GB10 devices at zero utilization, followed by four measured non-overlapping worker intervals.](benchmarks/preview.png)
+
 ## Try it
 
 **Which 0% GPU can take the next job?** Follow the [two-device walkthrough](examples/which-gpu.ipynb) on GitHub, or [change the readings in Colab](https://colab.research.google.com/github/genomics-dot/aftergpu/blob/main/examples/which-gpu.ipynb) using a CPU runtime.
