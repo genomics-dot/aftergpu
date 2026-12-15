@@ -1,6 +1,9 @@
 # AfterGPU
 
-Start a command when a shared NVIDIA GPU has been quiet for ten seconds.
+[**Check what’s using GPU memory in your browser →**](https://genomics-dot.github.io/aftergpu/)  
+Try the built-in examples or paste `nvidia-smi -q -x` output. The page processes it locally. Copy a summary without process names, PIDs, paths, serial numbers or GPU UUIDs.
+
+On Linux, the AfterGPU CLI runs a command after a shared NVIDIA GPU has been quiet for ten seconds.
 
 ```sh
 aftergpu run -- python3 train.py
@@ -9,6 +12,12 @@ aftergpu run -- python3 train.py
 On one GB10 we tested, utilization was **0%** while a compute process held **44,378 MiB**. The device-wide framebuffer fields read **N/A**. AfterGPU checks for resident processes as well as utilization, and coordinates with other copies of itself during the gap before a job opens CUDA.
 
 ![Two sampled GB10 devices at zero utilization, followed by four measured non-overlapping worker intervals.](benchmarks/preview.png)
+
+## Read a GPU memory report
+
+The [snapshot reader](https://genomics-dot.github.io/aftergpu/) compares device usage with individual process sizes. A difference alone cannot identify a memory leak. On hardware that reports device usage as `N/A`, the page shows only the sum of reported process sizes. A snapshot cannot check a live reservation or tell you whether a model will fit.
+
+For offline use, open [docs/index.html](docs/index.html) from this checkout. Keep the original XML private. The page needs no server, sign-in or dependencies.
 
 ## Try it
 
