@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>What's using my GPU memory? · AfterGPU</title>
+<meta name="description" content="Read an NVIDIA GPU snapshot locally. See which processes account for memory, even at 0% utilization. Copy a report without names, PIDs or device IDs.">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192d29;--muted:#526761;--g:#12634b;--edge:#d6e0db;--paper:#f6f8f4;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main,header,footer{width:min(1060px,91%);margin:auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:22px 0;border-bottom:1px solid var(--edge)}
+.brand{font-size:19px;letter-spacing:-.6px;display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-weight:760}
+svg{display:block}
+a{color:var(--g);text-underline-offset:3px}
+h1{font-size:clamp(33px,5vw,55px);letter-spacing:-.05em;line-height:1.07;margin:30px 0 9px}
+h2,h3,p{margin:0}
+h2{font-size:21px;letter-spacing:-.6px}
+h3{font-size:17px;letter-spacing:-.25px}
+.lede{color:var(--muted);font-size:17px;max-width:740px;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:start;gap:20px}
+section{border-radius:16px;border:1px solid var(--edge);background:white;padding:clamp(16px,2.6vw,27px);min-width:0}
+section>p,article p{font-size:15px;margin:10px 0;color:var(--muted)}
+button{font:inherit;font-weight:650;font-size:14px;padding:9px 13px;color:var(--g);border:1px solid #bdcfc6;border-radius:8px;background:white;cursor:pointer}
+button:hover{background:#ecf5ee}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #158f74;outline-offset:3px}
+.primary{flex:1;background:var(--g);color:white;border-color:var(--g)}
+.primary:hover{background:#094733}
+code,pre,textarea,.label,.tag{font:14px/1.45 var(--mono)}
+.command{background:#172e29;color:#eeffe3;padding:12px 14px;border-radius:10px;margin-bottom:17px}
+.command button{background:#28463d;border-color:#618073;color:white;padding:5px 9px;font-size:13px}
+textarea{width:100%;resize:vertical;min-height:120px;border:1px solid #baccc1;border-radius:9px;font-size:13px;display:block;margin:7px 0 12px;padding:11px;background:#fbfcfa;color:var(--ink);white-space:pre}
+label{font-size:14px;font-weight:650}
+.hint,footer,.hint a{font-size:13px;line-height:1.5;color:var(--muted)}
+.hint{margin:13px 0 0}
+.demos{margin:20px 0 0;padding:16px 0 0;border-top:1px solid var(--edge);display:flex;gap:8px;flex-wrap:wrap}
+.demos button{font-size:13px;padding:7px 9px}
+.demos button[aria-pressed=true]{background:#e5f4eb;color:#124c38;border-color:#7dac93}
+.label{font-size:12px;color:var(--g);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+#source{margin-bottom:5px}
+article{border-top:1px solid var(--edge);padding-top:18px;margin-top:17px}
+.tag{background:#fbebcd;color:#7d450d;border-radius:6px;padding:4px 8px;font-weight:650;font-size:12px}
+.quiet{color:#125139;background:#dcf2df}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0 5px}
+.metrics strong{display:block;font-size:clamp(21px,3vw,30px);line-height:1.15;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.metrics span{color:var(--muted);font-size:13px}
+.line{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:10px;font-size:13px;margin:8px 0}
+meter{width:100%;height:16px;accent-color:var(--g)}
+meter::-webkit-meter-bar{background:#e9efeb;border:none}
+meter::-webkit-meter-optimum-value{background:#17846a}
+.line code{font-size:12px;text-align:right}
+.note{background:#eef5ee;color:#29533f;padding:12px 14px;border-radius:9px;font-size:14px}
+#message{font-size:14px;color:#903a12;margin-top:8px}
+#message:empty{display:none}
+#reportText{max-height:190px}
+.next{background:#193831;color:#f4fff6;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:20px 0 0;gap:15px;padding:19px 23px}
+.next p{margin:4px 0;color:#d7eae0;font-size:14px}
+.next a{color:#bcf6bd;font-weight:650}
+footer{padding:19px 0 28px}
+@media(max-width:760px){.grid{grid-template-columns:1fr;gap:14px}header{padding:14px 0}h1{margin-top:22px}.lede{font-size:15px}textarea{min-height:86px}.demos{margin-top:13px;padding-top:12px}.line{grid-template-columns:92px 1fr auto;gap:6px}.metrics strong{font-size:22px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="https://github.com/genomics-dot/aftergpu"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#12634b"/><path d="M5 19h5l4-10 5 15 3-9h5" stroke="#cafaad" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>AfterGPU</a><a href="https://github.com/genomics-dot/aftergpu">View on GitHub ↗</a></header>
+<main>
+<h1>What’s using my GPU memory?</h1>
+<p class="lede">A GPU can show 0% utilization while a model still holds memory. Check a snapshot locally and copy a summary without names, PIDs or device IDs.</p>
+<div class="grid">
+<section aria-labelledby="inputTitle">
+<h2 id="inputTitle">Check your GPU</h2>
+<p>Run this on the NVIDIA host. Copy the full output, including the XML header.</p>
+<div class="row command"><code>nvidia-smi -q -x</code><button id="command">Copy command</button></div>
+<label for="xml">NVIDIA XML output</label>
+<textarea id="xml" rows="6" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Paste the output here…"></textarea>
+<div class="row"><button class="primary" id="check">Analyze snapshot</button><button id="clear">Clear</button></div>
+<p id="message" role="alert"></p>
+<p class="hint">Processed in this tab. No uploads, storage or analytics. Raw XML can contain serial numbers and paths. Keep it private.</p>
+<div class="demos" aria-label="Examples"><button id="busy">GB10 at 0%</button><button id="missing">Missing memory</button><button id="empty">Quiet GPU</button></div>
+</section>
+<section aria-labelledby="resultTitle" id="output">
+<div class="label" id="source"></div>
+<div class="row"><h2 id="resultTitle">Memory report</h2><button id="copy">Copy summary</button></div>
+<div id="cards" aria-live="polite"></div>
+<div id="fallback" hidden><label for="reportText">Copy this summary manually</label><textarea id="reportText" readonly></textarea></div>
+<p class="hint">One snapshot cannot confirm a GPU is free. It cannot see another launcher’s reservation or guarantee space for your job.</p>
+</section>
+</div>
+<section class="next"><div><h2>Waiting for a shared GPU?</h2><p>AfterGPU checks for resident processes and waits for a quiet interval before starting your command.</p></div><a href="https://github.com/genomics-dot/aftergpu#try-it">Get the Linux CLI ↗</a></section>
+</main>
+<footer><span>AfterGPU · MIT license</span><a href="https://github.com/genomics-dot/aftergpu/blob/main/benchmarks/GB10.md">Read the two-host benchmark ↗</a></footer>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const make=(tag,text,cls)=>{
+  const node=document.createElement(tag);
+  if(text!==null) node.textContent=text;
+  if(cls) node.className=cls;
+  return node;
+};
+const fmt=n=>n===null?'Unknown':n.toLocaleString('en-US')+' MiB';
+const formatTotal=n=>n===null?'Unknown':n>=1024?(n/1024).toFixed(2)+' GiB':fmt(n);
+const labelType={C:'Compute',G:'Graphics','C+G':'Mixed',M:'MPS'};
+function metric(value,unit) {
+  const m=/^(\d+)\s*(MiB|%)$/.exec(value);
+  if(!m||m[2]!==unit) return null;
+  const n=Number(m[1]);
+  return n<=(unit==='%'?100:100000000)?n:null;
+}
+function parse(xml) {
+  if(xml.length>5000000) throw Error('Use one XML snapshot smaller than 5 million characters.');
+  const cleaned=xml.trim().replace(/<!DOCTYPE\s+nvidia_smi_log\s+SYSTEM\s+["']nvsmi_device_v[\d.]+\.dtd["']\s*>/i,'');
+  if(/<!DOCTYPE|<!ENTITY/i.test(cleaned)) throw Error('Custom XML declarations are unsupported. Use the unmodified NVIDIA report.');
+  const doc=new DOMParser().parseFromString(cleaned,'application/xml');
+  const root=doc.documentElement;
+  if(root.nodeName!=='nvidia_smi_log'||doc.getElementsByTagName('parsererror').length) throw Error('Paste the complete XML output from nvidia-smi -q -x. The default text table is not XML.');
+  const gpus=Array.from(root.children).filter(n=>n.nodeName==='gpu');
+  if(!gpus.length||gpus.length>128) throw Error('Expected between 1 and 128 GPU entries.');
+  const attached=root.querySelector('attached_gpus');
+  if(attached&&Number(attached.textContent)!==gpus.length) throw Error('The GPU count does not match the report. Copy the full output again.');
+  return gpus.map(g=>{
+    const value=(n,path)=>n.querySelector(path)?.textContent.trim()||'';
+    const util=metric(value(g,'utilization > gpu_util'),'%');
+    const used=metric(value(g,'fb_memory_usage > used'),'MiB');
+    const mig=value(g,'mig_mode > current_mig');
+    const lists=g.querySelectorAll('processes');
+    const list=lists[0];
+    const known=lists.length===1&&Array.from(list.childNodes).every(n=>
+      n.nodeName==='process_info'||(n.nodeType===3&&!n.textContent.trim())||n.nodeType===8);
+    const ps=known?Array.from(list.children).map(p=>{
+      const type=value(p,'type');
+      return {kind:Object.hasOwn(labelType,type)?labelType[type]:'Other',mem:metric(value(p,'used_memory'),'MiB')};
+    }):[];
+    const total=known?ps.reduce((sum,p)=>sum+(p.mem??0),0):null;
+    const partial=ps.some(p=>p.mem===null);
+    const uncertain=!known||util===null||!['Disabled','N/A'].includes(mig);
+    const state=ps.length||util>0?'Occupied':uncertain?'Inconclusive':'Quiet sample';
+    const notes=[];
+    if(ps.length&&util===0) notes.push('0% measures recent activity. A resident process can still hold memory between requests.');
+    if(!known) notes.push('The process table is unavailable. Check on the host where all GPU processes are visible.');
+    if(util===null) notes.push('Utilization was unavailable.');
+    if(!['Disabled','N/A'].includes(mig)) notes.push('MIG is enabled or unknown. Check the assigned instance separately.');
+    if(partial) notes.push('Some process sizes are unavailable. The sum includes only reported sizes.');
+    if(used===null) notes.push('The driver did not report device-wide memory usage. The process sum cannot tell you how much memory is free.');
+    else if(known&&!partial&&total!==used) {
+      const diff=used-total;
+      notes.push(diff>0?fmt(diff)+' of device usage is outside the listed process sum. Driver overhead, shared allocations or limited process visibility can affect these numbers. Check the host view before drawing conclusions.':
+      'The process sum exceeds device usage by '+fmt(-diff)+'. Shared memory or different accounting can cause this. Do not treat the sum as physical usage.');
+    }
+    if(state==='Quiet sample') notes.push('No processes were listed. Check again over time before starting work.');
+    if(util>0) notes.push('The GPU was recently active. Check again when the workload finishes.');
+    return {util,used,ps:ps.sort((a,b)=>(b.mem??-1)-(a.mem??-1)),known,total,partial,state,notes};
+  });
+}
+const examples={
+  busy:['GB10 · reconstructed snapshot',null,[['G',18],['G',6],['C',44380],['C',26482]]],
+  missing:['Example · unmatched usage',8192,[['C',4096],['G',256]]],
+  empty:['Example · quiet sample',0,[]]
+};
+function fixture(used,ps){
+  const m=n=>n===null?'N/A':n+' MiB';
+  return '<nvidia_smi_log><gpu><utilization><gpu_util>0 %</gpu_util></utilization><mig_mode><current_mig>N/A</current_mig></mig_mode><fb_memory_usage><used>'+m(used)+'</used></fb_memory_usage><processes>'+
+    ps.map(([type,mem])=>'<process_info><type>'+type+'</type><used_memory>'+m(mem)+'</used_memory></process_info>').join('')+'</processes></gpu></nvidia_smi_log>';
+}
+let report='';
+function render(devices,source){
+  el('source').textContent=source;
+  el('cards').replaceChildren();
+  el('fallback').hidden=true;
+  el('reportText').value='';
+  el('copy').disabled=!devices.length;
+  el('copy').textContent='Copy summary';
+  report=source+'\n';
+  devices.forEach((d,i)=>{
+    const article=make('article',null);
+    const head=make('div',null,'row');
+    const heading='GPU '+(i+1)+' of '+devices.length;
+    head.append(make('h3',heading),make('span',d.state,d.state==='Quiet sample'?'tag quiet':'tag'));
+    const metrics=make('div',null,'metrics');
+    const pct=d.util===null?'Unknown':d.util+'%';
+    const sum=d.partial&&d.ps.every(p=>p.mem===null)?null:d.total;
+    for(const [val,title] of [[pct,'GPU utilization'],[formatTotal(sum),d.partial?'Known process sizes':'Process memory sum']]){
+      const group=make('div',null);
+      group.append(make('strong',val),make('span',title));
+      metrics.append(group);
+    }
+    const count=d.known?d.ps.length+' listed process'+(d.ps.length===1?'':'es'):'Process list unknown';
+    const fb=d.used===null?'Device usage N/A':'Device usage '+fmt(d.used);
+    article.append(head,metrics,make('p',count+' · '+fb));
+    report+='\n'+heading+' | '+d.state+' | '+pct+' utilization | '+count+' | Process sum '+fmt(sum)+(d.partial?' (partial)':'')+' | '+fb+'\n';
+    d.ps.slice(0,10).forEach((p,j)=>{
+      const row=make('div',null,'line');
+      const name=p.kind+' '+(j+1);
+      const bar=make(p.mem===null?'span':'meter',null);
+      if(p.mem!==null){bar.max=Math.max(1,d.total);bar.value=p.mem;bar.setAttribute('aria-label',name+' share of reported process memory');}
+      row.append(make('span',name),bar,make('code',fmt(p.mem)));
+      article.append(row);
+      report+='  '+name+'  '+fmt(p.mem)+'\n';
+    });
+    if(d.ps.length>10){
+      article.append(make('p','Showing the largest 10 entries. The sum includes all reported sizes.','hint'));
+      report+='  Showing 10 entries only.\n';
+    }
+    if(d.notes.length) article.append(make('p',d.notes.join(' '),'note'));
+    el('cards').append(article);
+  });
+  report+='\nOne snapshot only. Process sizes may not add up to device usage.';
+}
+function reset(){
+  render([],'Waiting for input');
+  el('message').textContent='';
+  el('cards').append(make('p','Analyze your snapshot or choose an example.'));
+  for(const key in examples) el(key).setAttribute('aria-pressed','false');
+}
+function demo(key){
+  reset();
+  const [title,used,ps]=examples[key];
+  render(parse(fixture(used,ps)),title);
+  el(key).setAttribute('aria-pressed','true');
+}
+function reveal(){if(matchMedia('(max-width:760px)').matches) el('output').scrollIntoView({block:'start'});}
+for(const key in examples) el(key).onclick=()=>{demo(key);reveal();};
+el('xml').oninput=reset;
+el('check').onclick=()=>{
+  reset();
+  try {render(parse(el('xml').value),'Your snapshot');reveal();}
+  catch(error){el('message').textContent=error.message;}
+};
+el('clear').onclick=()=>{el('xml').value='';reset();el('xml').focus();};
+async function copy(button,value){
+  try{
+    await navigator.clipboard.writeText(value);
+    const old=button===el('copy')?'Copy summary':'Copy command';
+    button.textContent='Copied';
+    setTimeout(()=>{if(button.textContent==='Copied')button.textContent=old;},1600);
+  }catch{
+    if(button===el('command')){el('message').textContent='Select and copy the command above.';return;}
+    el('fallback').hidden=false;
+    el('reportText').value=value;
+    el('reportText').select();
+  }
+}
+el('command').onclick=()=>copy(el('command'),'nvidia-smi -q -x');
+el('copy').onclick=()=>copy(el('copy'),report);
+window.addEventListener('pagehide',()=>{el('xml').value='';reset();});
+window.addEventListener('pageshow',e=>{if(e.persisted)demo('busy');});
+demo('busy');
+</script>
+</body>
+</html>
